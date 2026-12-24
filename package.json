@@ -1,6 +1,6 @@
 {
   "name": "addmememark",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Add ads to your app or website in one command: Expo (React Native), Flutter, React, Next.js, Vite, HTML. Sets up AdMob or AdSense with test ads, consent, ads.txt / app-ads.txt and a policy check. Built for AI coding agents.",
   "type": "module",
   "bin": { "addmememark": "cli/addmememark.js" },

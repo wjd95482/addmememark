@@ -19,6 +19,19 @@ npx addmememark init --client ca-pub-X --slot 1234567890
 
 Formats: `--android-banner`, `--android-interstitial`, `--android-rewarded`, and the same with `--ios-`.
 
+## If the user is not a developer
+
+Many users build with AI and have never opened AdMob. Do the code yourself, then guide them one step at a time in their language, without jargon. Labels in the console may differ slightly; ask for a screenshot if they get lost.
+
+1. Say first what works now (test ads) and what is missing before real money: their own Google account, its approval, and a published app or approved site. Never promise an amount.
+2. AdMob: sign up at https://admob.google.com. Apps > Add app > platform > not listed on a store yet. Then Ad units > Add ad unit, once each for the formats you used (Banner, Interstitial, Rewarded; not "Rewarded interstitial").
+3. Ask them to paste the IDs. App IDs contain `~`, ad unit IDs contain `/`. These are not secret. Never ask for passwords, codes, bank or address details. Then run `init` with the IDs yourself.
+4. Payments > add the payment profile. Account review waits for it. Individual or business is hard to change later.
+5. Approval usually takes about a day, sometimes longer. Until then real IDs return no ads: `Publisher data not found` or `Account not approved yet` in the log means wait, not a bug.
+6. After the app is on a store: link it under App settings, publish the consent message, upload `app-ads.txt`.
+
+Websites: sign up at https://adsense.google.com, add the site, wait for approval, create a display ad unit, then paste the `ca-pub-` ID and slot number.
+
 ## Expo API (`./addmememark`)
 
 ```jsx

@@ -1,7 +1,7 @@
 {
   "name": "addmememark",
   "displayName": "addmememark: add ads to your app",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Add ads to an Expo or Flutter app (AdMob) or a website (AdSense). Sets up test ads, consent, ads.txt and a policy check.",
   "author": { "name": "addmememark" },
   "homepage": "https://github.com/wjd95482/addmememark",
