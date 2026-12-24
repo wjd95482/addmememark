@@ -1,0 +1,10 @@
+# addmememark
+
+> One command to add ads to an Expo or Flutter app (AdMob) or website (AdSense). Test ads by default, consent, ads.txt / app-ads.txt and a policy check included. The developer keeps all ad revenue.
+
+- Install and set up: `npx addmememark init`
+- Check: `npx addmememark doctor`
+- Estimate revenue: `npx addmememark estimate --dau 1000 --impressions 5 --ecpm-low 1 --ecpm-high 3`
+- Supported: Expo with React Native 0.86+, Flutter 3.38.1+, React, Next.js, Vite, static HTML
+- Not supported: bare React Native, Electron, Tauri
+- Agent instructions: AGENTS.md in this package

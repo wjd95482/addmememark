@@ -1,0 +1,15 @@
+{
+  "name": "addmememark",
+  "version": "0.1.1",
+  "description": "Add ads to your app or website in one command: Expo (React Native), Flutter, React, Next.js, Vite, HTML. Sets up AdMob or AdSense with test ads, consent, ads.txt / app-ads.txt and a policy check. Built for AI coding agents.",
+  "type": "module",
+  "bin": { "addmememark": "cli/addmememark.js" },
+  "files": ["cli", "src", "templates", "skills", "AGENTS.md", "llms.txt", "README.ko.md"],
+  "engines": { "node": ">=20" },
+  "scripts": { "test": "node --test" },
+  "keywords": ["add-ads", "admob", "adsense", "ads", "expo", "react-native", "flutter", "nextjs", "vite", "monetization", "banner", "interstitial", "rewarded", "ai-agent", "claude", "cursor"],
+  "homepage": "https://github.com/wjd95482/addmememark#readme",
+  "repository": { "type": "git", "url": "git+https://github.com/wjd95482/addmememark.git" },
+  "bugs": "https://github.com/wjd95482/addmememark/issues",
+  "license": "MIT"
+}

@@ -1,0 +1,12 @@
+{
+  "name": "addmememark",
+  "description": "Add ads to apps and websites.",
+  "owner": { "name": "addmememark" },
+  "plugins": [
+    {
+      "name": "addmememark",
+      "source": "./",
+      "description": "Add ads to an Expo or Flutter app (AdMob) or a website (AdSense)."
+    }
+  ]
+}
