@@ -22,6 +22,8 @@ function readConfig(text) {
   }
 }
 
+export const readFlutterConfig = (read) => readConfig(read(CONFIG));
+
 const metaTag = (name) => new RegExp(`<meta-data\\b[^>]*android:name="${name.replaceAll('.', '\\.')}"[^>]*/>`);
 const attr = (tag, name) => new RegExp(`${name}="([^"]*)"`).exec(tag ?? '')?.[1];
 const plistString = (key) => new RegExp(`(<key>${key}</key>\\s*<string>)([^<]*)(</string>)`);

@@ -72,6 +72,23 @@ export function detect(root, forced) {
   );
 }
 
+const SKIP = new Set(['node_modules', 'dist', 'build', 'out', 'ios', 'android', 'coverage', 'vendor']);
+
+/** Source files below root, as relative paths with "/". Skips dependencies, build output and dot folders. */
+export function listFiles(root, pattern, skipDir) {
+  const found = [];
+  const walk = (rel) => {
+    for (const e of fs.readdirSync(path.join(root, rel), { withFileTypes: true })) {
+      const file = path.posix.join(rel, e.name);
+      if (e.isDirectory()) {
+        if (!SKIP.has(e.name) && !e.name.startsWith('.') && file !== skipDir) walk(file);
+      } else if (pattern.test(e.name) && fs.statSync(path.join(root, file)).size < 1_000_000) found.push(file);
+    }
+  };
+  walk('');
+  return found;
+}
+
 /** Collects file writes so that --dry-run and real runs share one path. */
 export class Changes {
   constructor(root) {

@@ -5,7 +5,7 @@
 
   // Never request live ads during development: clicking your own ads can get an account closed.
   var host = location.hostname;
-  var local = /^(localhost|127\.|10\.|192\.168\.|\[::1\]|$)/.test(host) || /\.local$/.test(host);
+  var local = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[::1\]|$)/.test(host) || /\.local$/.test(host);
 
   function loadAdSense() {
     if (document.querySelector('script[src*="adsbygoogle.js"]')) return;
@@ -14,6 +14,26 @@
     s.crossOrigin = 'anonymous';
     s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + CONFIG.client;
     document.head.appendChild(s);
+  }
+
+  // Example shown on your own computer only. Visitors never see it.
+  function preview(el, name, ready) {
+    var ko = /^ko/i.test(document.documentElement.lang || navigator.language);
+    var text = ko
+      ? ['광고 예시', '여기에 광고가 나옵니다', ready ? '설정 완료. 승인된 사이트를 공개하면 실제 광고로 바뀝니다.' : 'AdSense 승인을 받고 ID를 넣으면 실제 광고로 바뀝니다.', '내 컴퓨터에서만 보이는 안내']
+      : ['Sample ad', 'Your ad will appear here', ready ? 'All set. Real ads show on your approved, published site.' : 'Real ads show after AdSense approval, once you add your ID.', 'Only visible on your computer'];
+    function add(parent, tag, css, content) {
+      var node = document.createElement(tag);
+      node.style.cssText = css;
+      if (content) node.textContent = content;
+      return parent.appendChild(node);
+    }
+    var box = add(el, 'div', 'min-height:' + el.style.minHeight + ';box-sizing:border-box;display:flex;align-items:center;gap:16px;padding:16px;border:1px dashed #8aa4d6;border-radius:8px;background:#f3f6fd;color:#1f2a44;font:14px/1.5 system-ui,sans-serif;text-align:left');
+    add(box, 'span', 'flex:none;padding:2px 8px;border-radius:4px;background:#2f5bb7;color:#fff;font-size:12px', text[0]);
+    var body = add(box, 'span', '');
+    add(body, 'strong', 'display:block;font-size:16px', text[1]);
+    add(body, 'span', 'display:block', text[2]);
+    add(body, 'small', 'color:#56617c', text[3] + ' (' + name + ')');
   }
 
   function fill(el) {
@@ -25,9 +45,7 @@
     // Reserving the height avoids layout shift, a common cause of accidental clicks.
     if (!el.style.minHeight) el.style.minHeight = '100px';
     if (local) {
-      el.style.border = '1px dashed #999';
-      el.style.color = '#777';
-      el.textContent = 'Ad: ' + name + (slot ? '' : ' (no slot ID yet)');
+      preview(el, name, Boolean(CONFIG.client && slot));
       return;
     }
     var ins = document.createElement('ins');

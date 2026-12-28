@@ -1,10 +1,9 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import { checkFlutter } from './flutter.js';
 import { hasAdsTxtEntry, isClient, isSlot, publisherOf } from './ids.js';
-import { isOldReactNative, minVersion, readWebConfig } from './init.js';
+import { isOldReactNative, minVersion, pagesMissingScript, readWebConfig } from './init.js';
 import { checkMobileConfig } from './mobile.js';
-import { UserError, readJson, readText } from './project.js';
+import { UserError, listFiles, readJson, readText } from './project.js';
 
 const LIB = 'react-native-google-mobile-ads';
 const ADSENSE_POLICY = 'https://support.google.com/adsense/answer/48182';
@@ -79,32 +78,25 @@ function checkWeb(project, add, read, source) {
   if (!source.has(project.kind === 'react' ? 'AdSlot' : 'data-addmememark')) {
     add('warn', 'no-ads-placed', 'No ad is placed on the site yet.', project.kind === 'react' ? 'Use <AdSlot />.' : 'Add <div data-addmememark="default"></div>.');
   }
+  if (project.kind === 'html') {
+    for (const page of pagesMissingScript(project, read)) add('error', 'missing-script', `${page} has an ad position but does not load ads.js, so it stays empty.`, 'npx addmememark init');
+  }
   add('manual', 'site-approval', 'AdSense must approve the site first.', 'Pages with little original content are usually rejected.');
   add('manual', 'consent-message', 'A consent message must be published for EEA/UK/Swiss visitors.', 'AdSense > Privacy & messaging.');
   add('manual', 'not-in-apps', 'Do not load this site inside a desktop app or a WebView wrapper.', ADSENSE_POLICY);
 }
 
-const SKIP = new Set(['node_modules', 'dist', 'build', 'out', 'ios', 'android', 'coverage', 'vendor']);
 const CLICK_BAIT = /광고(를|좀)?\s*(꼭\s*)?(클릭|눌러)|click\s+(on\s+)?(the|our|this|an?)\s+ads?\b|support us by clicking/i;
 
 function scanSource(root, generatedDir) {
   const texts = [];
   const clickBait = [];
-  const generated = path.join(root, generatedDir);
-  const walk = (dir) => {
-    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-      const file = path.join(dir, e.name);
-      if (e.isDirectory()) {
-        if (!SKIP.has(e.name) && !e.name.startsWith('.') && file !== generated) walk(file);
-      } else if (/\.(jsx?|tsx?|mjs|dart|html|vue|svelte|astro)$/.test(e.name) && fs.statSync(file).size < 1_000_000) {
-        const text = fs.readFileSync(file, 'utf8');
-        texts.push(text);
-        text.split('\n').forEach((line, i) => {
-          if (CLICK_BAIT.test(line)) clickBait.push(`${path.relative(root, file).replaceAll('\\', '/')}:${i + 1}`);
-        });
-      }
-    }
-  };
-  walk(root);
+  for (const file of listFiles(root, /\.(jsx?|tsx?|mjs|dart|html|vue|svelte|astro)$/, generatedDir)) {
+    const text = readText(path.join(root, file));
+    texts.push(text);
+    text.split('\n').forEach((line, i) => {
+      if (CLICK_BAIT.test(line)) clickBait.push(`${file}:${i + 1}`);
+    });
+  }
   return { clickBait, has: (word) => texts.some((t) => t.includes(word)) };
 }

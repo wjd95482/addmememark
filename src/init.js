@@ -2,7 +2,7 @@ import path from 'node:path';
 import { initFlutter } from './flutter.js';
 import { adsTxtLine, hasAdsTxtEntry, isClient, isSlot, publisherOf } from './ids.js';
 import { PROGUARD, appAdsTxt, appIdOrSample, mergeMobileConfig, take, withProguard } from './mobile.js';
-import { Changes, UserError, readJson, template, toJson } from './project.js';
+import { Changes, UserError, listFiles, readJson, template, toJson } from './project.js';
 
 const LIB = 'react-native-google-mobile-ads';
 const EXPO_PACKAGES = [LIB, 'expo-build-properties', 'expo-dev-client'];
@@ -66,6 +66,7 @@ function initExpo(project, opts, changes) {
   }
 
   manual.push(...appAdsTxt(config, `${project.dir}/app-ads.txt`, changes));
+  manual.push('iOS: add skAdNetworkItems to the react-native-google-mobile-ads options, from https://developers.google.com/admob/ios/privacy/strategies. Without them advertisers cannot measure installs, which lowers iOS revenue.');
   manual.push('In AdMob, open "Privacy & messaging" and publish a consent message. EEA/UK users see no ads without it. Add the iOS tracking (IDFA) message there too, plus userTrackingUsageDescription in the plugin options.');
 
   return {
@@ -138,12 +139,16 @@ function initWeb(project, opts, changes) {
     }
     if (!config.slots.default) manual.push('Create a display ad unit in AdSense and run "npx addmememark init --slot <data-ad-slot number>".');
   } else {
-    manual.push('Apply at https://adsense.google.com, then run "npx addmememark init --client ca-pub-... --slot ...". Until then only local placeholders show.');
+    manual.push('Sign up at https://adsense.google.com, then run "npx addmememark init --client ca-pub-..." and publish the site: AdSense needs the ID on the site before it reviews it. Add --slot after approval. Until then only sample ads on your computer show.');
   }
   manual.push('The site must be approved by AdSense before live ads appear.');
   manual.push('In AdSense, open "Privacy & messaging" and publish a consent message for EEA/UK/Swiss visitors.');
 
-  return { usage, next: ['Start the dev server: ad positions show as dashed boxes on localhost.', 'npx addmememark doctor'], manual };
+  return { usage, next: [
+    ...(project.kind === 'html' ? ['After placing ads on more pages, run "npx addmememark init" again: it adds the script to each page that has an ad position.'] : []),
+    'Open the site on your computer: each ad position shows a sample ad.',
+    'npx addmememark doctor',
+  ], manual };
 }
 
 function editHtml(project, config, changes, manual) {
@@ -166,13 +171,28 @@ function editHtml(project, config, changes, manual) {
     else if (html.includes('</head>')) html = html.replace('</head>', `  ${meta}\n</head>`);
     else manual.push(`${file} has no </head>. Add this tag yourself: ${meta}`);
   }
-  if (project.kind === 'html' && !html.includes('addmememark/ads.js')) {
-    // Relative for plain static sites, which may live in a subfolder.
-    const src = project.publicDir ? '/addmememark/ads.js' : 'addmememark/ads.js';
-    const tag = `<script src="${src}" defer></script>`;
-    if (html.includes('</body>')) html = html.replace('</body>', `  ${tag}\n</body>`);
-    else manual.push(`${file} has no </body>. Add this tag yourself: ${tag}`);
-    manual.push(`Only ${file} was edited. Add ${tag} to other HTML pages that should show ads.`);
-  }
   changes.write(file, html);
+  if (project.kind !== 'html') return;
+
+  const pages = new Set([file, ...pagesMissingScript(project, (f) => changes.read(f))]);
+  for (const page of pages) {
+    const text = changes.read(page);
+    if (text.includes('addmememark/ads.js')) continue;
+    const tag = scriptTag(project, page);
+    if (text.includes('</body>')) changes.write(page, text.replace('</body>', () => `  ${tag}\n</body>`));
+    else manual.push(`${page} has no </body>. Add this tag yourself: ${tag}`);
+  }
 }
+
+/** Relative for plain static sites, which may live in a subfolder. */
+function scriptTag(project, page) {
+  const src = project.publicDir ? '/addmememark/ads.js' : path.posix.relative(path.posix.dirname(page), 'addmememark/ads.js');
+  return `<script src="${src}" defer></script>`;
+}
+
+/** HTML pages with an ad position that never loads ads.js. */
+export const pagesMissingScript = (project, read) =>
+  listFiles(project.root, /\.html$/, project.dir).filter((f) => {
+    const text = read(f);
+    return /<div\b[^>]*\bdata-addmememark\b/.test(text) && /<body\b|<\/body>/i.test(text) && !text.includes('addmememark/ads.js');
+  });

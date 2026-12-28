@@ -2,16 +2,19 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { doctor } from './doctor.js';
-import { estimate } from './estimate.js';
+import { estimate, usersForGoal } from './estimate.js';
 import { init } from './init.js';
 import { UserError, detect } from './project.js';
+import { checkSite } from './site.js';
+import { printStatus, readConfig, status } from './status.js';
 
 const HELP = `addmememark - add ads to an Expo or Flutter app, or a website
 
 Usage
   npx addmememark init       Set up ads. Without IDs you get test ads. Safe to run again.
+  npx addmememark status     Show what is done and the one thing to do next.
   npx addmememark doctor     Check setup and ad policy. Exits with 1 on errors.
-  npx addmememark estimate   Estimate monthly revenue from your own numbers.
+  npx addmememark estimate   Estimate monthly revenue, or the users a goal takes, from your own numbers.
 
 Common options
   --dir <path>          Project root (default: current folder)
@@ -25,7 +28,14 @@ init
          --ios-app-id     --ios-banner     --ios-interstitial     --ios-rewarded
   Web:   --client ca-pub-...  --slot <number>
 
+status
+  --lang <en|ko>        Default: your system language
+
+doctor
+  --site <address>      Also check ads.txt on your published site (the only option that goes online)
+
 estimate
+  --goal <per month>    Use instead of --dau: how many daily users that takes
   --dau <n> --impressions <per user per day> --ecpm-low <n> --ecpm-high <n> [--fill-rate 0..1]
 
 Your ad IDs stay in your project. addmememark takes no share and sends no data anywhere.`;
@@ -38,8 +48,9 @@ const OPTIONS = {
     ...common, platform: str, 'dry-run': bool, force: bool, client: str, slot: str,
     ...Object.fromEntries(['android', 'ios'].flatMap((os) => ['app-id', 'banner', 'interstitial', 'rewarded'].map((k) => [`${os}-${k}`, str]))),
   },
-  doctor: { ...common, platform: str },
-  estimate: { json: bool, dau: str, impressions: str, 'ecpm-low': str, 'ecpm-high': str, 'fill-rate': str },
+  doctor: { ...common, platform: str, site: str },
+  status: { ...common, platform: str, lang: str },
+  estimate: { json: bool, dau: str, goal: str, impressions: str, 'ecpm-low': str, 'ecpm-high': str, 'fill-rate': str },
 };
 
 // Messages say "npx addmememark". When run from the plugin or a clone, print a command that
@@ -70,6 +81,15 @@ export async function main(argv, print = console.log, printError = console.error
 
     if (command === 'estimate') {
       const num = (k) => (o[k] === undefined || o[k].trim() === '' ? NaN : Number(o[k]));
+      if (o.goal !== undefined) {
+        if (o.dau !== undefined) throw new UserError('Use --goal or --dau, not both.');
+        const g = usersForGoal({
+          goal: num('goal'), impressions: num('impressions'), ecpmLow: num('ecpm-low'), ecpmHigh: num('ecpm-high'),
+          ...(o['fill-rate'] !== undefined && { fillRate: num('fill-rate') }),
+        });
+        out(json ? JSON.stringify({ ok: true, ...g }) : `${g.goal.toLocaleString('en-US')} per month takes about ${g.dailyUsersBest.toLocaleString('en-US')} - ${g.dailyUsersWorst.toLocaleString('en-US')} daily users with these numbers.\nThis is an estimate, not a promise.`);
+        return 0;
+      }
       const r = estimate({
         dau: num('dau'), impressions: num('impressions'), ecpmLow: num('ecpm-low'), ecpmHigh: num('ecpm-high'),
         ...(o['fill-rate'] !== undefined && { fillRate: num('fill-rate') }),
@@ -85,7 +105,18 @@ export async function main(argv, print = console.log, printError = console.error
       out(json ? JSON.stringify(r) : printInit(r));
       return 0;
     }
+    if (command === 'status') {
+      if (o.lang && !['en', 'ko'].includes(o.lang)) throw new UserError('--lang must be "en" or "ko".');
+      const lang = o.lang ?? (/^ko/i.test(Intl.DateTimeFormat().resolvedOptions().locale) ? 'ko' : 'en');
+      const r = status(project, lang);
+      out(json ? JSON.stringify(r) : printStatus(r, lang));
+      return 0;
+    }
     const r = doctor(project);
+    if (o.site !== undefined) {
+      await checkSite(project.kind, readConfig(project), o.site, (level, id, message, fix) => r.issues.push({ level, id, message, fix }));
+      r.ok = !r.issues.some((i) => i.level === 'error');
+    }
     out(json ? JSON.stringify(r) : printDoctor(r));
     return r.ok ? 0 : 1;
   } catch (e) {

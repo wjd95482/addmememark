@@ -5,10 +5,11 @@ Do not use it for bare React Native or desktop apps (Electron, Tauri).
 
 ## Steps
 
-1. In the project root run `npx addmememark init --json`. IDs are optional; without them apps show test ads and websites show placeholders. Never invent IDs.
+1. In the project root run `npx addmememark init --json`. IDs are optional; without them apps show test ads and websites show a sample ad on the user's computer. Never invent IDs.
 2. Follow `usage` in the output to place ads in the code.
 3. Run `npx addmememark doctor --json` and fix every `error`. Explain `warn` items to the user.
 4. Tell the user about every item in `manual`. Only they can do those in the AdMob or AdSense console.
+5. Whenever the user asks "what now?", run `npx addmememark status --json` (`--lang ko` for Korean) and give them only the steps in `next`.
 
 When the user has IDs, run `init` again with flags. It is safe to repeat and keeps edited files. If `next` lists packages to install, install them.
 
@@ -30,7 +31,7 @@ Many users build with AI and have never opened AdMob. Do the code yourself, then
 5. Approval usually takes about a day, sometimes longer. Until then real IDs return no ads: `Publisher data not found` or `Account not approved yet` in the log means wait, not a bug.
 6. After the app is on a store: link it under App settings, publish the consent message, upload `app-ads.txt`.
 
-Websites: sign up at https://adsense.google.com, add the site, wait for approval, create a display ad unit, then paste the `ca-pub-` ID and slot number.
+Websites, in this order: sign up at https://adsense.google.com and add the site; run `init --client` with the `ca-pub-` ID; publish; run `npx addmememark doctor --site https://their-site` and fix errors; request the review (usually a few days, sometimes 2-4 weeks); after approval create a display ad unit and run `init --slot`. AdSense cannot review a site that does not carry the ID yet.
 
 ## Expo API (`./addmememark`)
 
@@ -71,11 +72,24 @@ ListenableBuilder(                               // rebuilds when an ad becomes 
 ## Web
 
 React: `<AdSlot />` from the generated folder. HTML: `<div data-addmememark="default"></div>`.
-Localhost shows a dashed placeholder instead of an ad. This is intended.
+The user's own computer shows a sample ad instead of a real one. Visitors never see the sample. This is intended.
+After placing `data-addmememark` on more HTML pages, run `init` again: it adds the script to each of them.
+
+## Placement that earns without annoying people
+
+Place ads yourself instead of asking the user where. Read the app, then choose:
+
+- **Rewarded:** where users already want more of something: out of coins or lives, one extra use of a limited feature, a hint. The button says exactly what they get. Best fit for games and tools with limits.
+- **Interstitial:** after a finished action (level done, file saved, result closed), never before the result the user is waiting for.
+- **Banner:** on screens where people stay and read or browse. Leave space between it and buttons. Skip login, payment and settings screens.
+- **Websites:** after the first full section of an article, then once more further down on long pages. Never on empty, error or login pages.
+
+Start with one or two positions. For a target amount, run `npx addmememark estimate --goal` with an eCPM the user has seen in their own account; if they have none, say the number is a guess.
 
 ## Rules that protect the user's ad account
 
 - Never ask people to click ads, and never reward clicks. Only rewarded ads may give a reward, for watching.
+- Rewards must be usable only inside the app and not transferable (coins, hints, extra uses). Never cash, crypto or gift cards. Say what the user gets before the ad, and let them decline.
 - Never fake or hide a close button, disguise ads as content, or put ads where they get tapped by accident.
 - No interstitial at app launch or exit, in the middle of a task, or more than once per two user actions.
 - Do not remove the development check that forces test ads.

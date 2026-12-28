@@ -9,7 +9,7 @@ npx addmememark init
 - **앱 (Expo, Flutter):** AdMob 배너, 전면, 보상형 광고
 - **웹 (React, Next.js, Vite, HTML):** AdSense 디스플레이 광고
 
-ID가 없어도 앱에는 테스트 광고, 웹에는 광고 자리가 바로 표시됩니다. ID가 생기면 다시 실행하세요.
+ID가 없어도 앱에는 테스트 광고, 웹에는 예시 광고가 내 컴퓨터에서 바로 보입니다. ID가 생기면 다시 실행하세요.
 
 ```
 npx addmememark init --android-app-id ca-app-pub-X~Y --android-banner ca-app-pub-X/Z
@@ -34,6 +34,9 @@ npx addmememark init --client ca-pub-X --slot 1234567890
 - AdMob 정책에 맞춘 전면 광고 빈도, 광고가 실패해도 멈추지 않는 앱
 - 출시용 빌드 보존 규칙: 없으면 코드 압축 때문에 앱이 켜지자마자 꺼짐
 - `ads.txt`, `app-ads.txt` 생성
+- `npx addmememark status`: 어디까지 됐는지와 지금 할 일 하나를 알려 줌
+- `npx addmememark doctor --site https://내사이트`: 공개한 사이트의 `ads.txt`까지 점검 (이때만 내 사이트에 접속)
+- `npx addmememark estimate --goal 100 --impressions 5 --ecpm-low 1 --ecpm-high 3`: 월 목표 금액에 필요한 하루 사용자 수 계산
 - `npx addmememark doctor`: 잘못된 ID, 앱 충돌 원인, 흔한 정책 위반 점검
 - `npx addmememark estimate`: 직접 입력한 수치로 월 예상 수익 범위 계산
 

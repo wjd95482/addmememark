@@ -5,7 +5,25 @@ import config from './config.json';
 
 // Never request live ads during development: clicking your own ads can get an account closed.
 const isLocal = () =>
-  /^(localhost|127\.|10\.|192\.168\.|\[::1\]|$)/.test(location.hostname) || location.hostname.endsWith('.local');
+  /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[::1\]|$)/.test(location.hostname) || location.hostname.endsWith('.local');
+
+/** Example shown on your own computer only. Visitors never see it. */
+function Preview({ name, ready, minHeight }) {
+  const ko = /^ko/i.test(document.documentElement.lang || navigator.language);
+  const text = ko
+    ? ['광고 예시', '여기에 광고가 나옵니다', ready ? '설정 완료. 승인된 사이트를 공개하면 실제 광고로 바뀝니다.' : 'AdSense 승인을 받고 ID를 넣으면 실제 광고로 바뀝니다.', '내 컴퓨터에서만 보이는 안내']
+    : ['Sample ad', 'Your ad will appear here', ready ? 'All set. Real ads show on your approved, published site.' : 'Real ads show after AdSense approval, once you add your ID.', 'Only visible on your computer'];
+  return (
+    <div style={{ minHeight, boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 16, padding: 16, border: '1px dashed #8aa4d6', borderRadius: 8, background: '#f3f6fd', color: '#1f2a44', font: '14px/1.5 system-ui, sans-serif', textAlign: 'left' }}>
+      <span style={{ flex: 'none', padding: '2px 8px', borderRadius: 4, background: '#2f5bb7', color: '#fff', fontSize: 12 }}>{text[0]}</span>
+      <span>
+        <strong style={{ display: 'block', fontSize: 16 }}>{text[1]}</strong>
+        <span style={{ display: 'block' }}>{text[2]}</span>
+        <small style={{ color: '#56617c' }}>{text[3]} ({name})</small>
+      </span>
+    </div>
+  );
+}
 
 function loadAdSense() {
   if (document.querySelector('script[src*="adsbygoogle.js"]')) return;
@@ -42,9 +60,7 @@ export function AdSlot({ name = 'default', minHeight = 100, className = undefine
     // Reserving the height avoids layout shift, a common cause of accidental clicks.
     <div className={className} style={{ minHeight, ...style }}>
       {mode === 'placeholder' && (
-        <div style={{ minHeight, display: 'grid', placeItems: 'center', border: '1px dashed #999', color: '#777', font: '14px sans-serif' }}>
-          {slot ? `Ad: ${name}` : `Ad: ${name} (no slot ID yet)`}
-        </div>
+        <Preview name={name} ready={Boolean(config.client && slot)} minHeight={minHeight} />
       )}
       {mode === 'live' && (
         <ins

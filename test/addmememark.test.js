@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { main } from '../src/cli.js';
+import { checkSite } from '../src/site.js';
 import { createGate } from '../templates/expo/gate.js';
 
 const PUB = '1234567890123456';
@@ -137,6 +138,70 @@ test('html: static site', async (t) => {
   assert.equal((await p.run('doctor')).code, 0);
 });
 
+test('html: every page with an ad position gets the script', async (t) => {
+  const page = '<html><body><div data-addmememark="default"></div></body></html>';
+  const p = project(t, { 'index.html': '<html><head></head><body></body></html>', 'blog/post.html': page, 'plain.html': '<body></body>', 'node_modules/x/a.html': page });
+  await p.init();
+  assert.match(p.read('blog/post.html'), /<script src="\.\.\/addmememark\/ads\.js" defer>/);
+  assert.equal(p.read('plain.html'), '<body></body>');
+  assert.equal(p.read('node_modules/x/a.html'), page);
+  assert.deepEqual((await p.init()).changes, []);
+
+  p.write('new.html', page);
+  assert.ok(errors(await p.run('doctor')).includes('missing-script'));
+  await p.init();
+  assert.ok(!errors(await p.run('doctor')).includes('missing-script'));
+});
+
+test('status: names one next step from nothing to earning', async (t) => {
+  const p = project(t, expo());
+  const next = async () => (await p.run('status', '--lang', 'ko')).next.join();
+  assert.equal(await next(), 'setup');
+  await p.init();
+  assert.equal(await next(), 'place');
+  p.write('App.js', '<AdsProvider><AdBanner/></AdsProvider>; showPrivacyOptions()');
+  assert.equal(await next(), 'ids');
+  await p.init(...IDS);
+  assert.equal(await next(), 'pay,publish');
+  const c = JSON.parse(p.read('addmememark/config.json'));
+  c.testMode = true;
+  p.write('addmememark/config.json', JSON.stringify(c));
+  assert.equal(await next(), 'live');
+  assert.equal((await p.run('status', '--lang', 'xx')).code, 1);
+
+  const web = project(t, { 'index.html': '<html><head></head><body><div data-addmememark="default"></div></body></html>' });
+  await web.init();
+  assert.deepEqual((await web.run('status')).next, ['account']);
+  await web.init(...WEB.slice(0, 2));
+  assert.deepEqual((await web.run('status')).next, ['approval']);
+  await web.init(...WEB);
+  assert.deepEqual((await web.run('status')).next, ['pay', 'publish']);
+  const f = project(t, flutter());
+  await f.init();
+  assert.deepEqual((await f.run('status')).next, ['place']);
+});
+
+test('site: checks the published ads.txt and page', async () => {
+  const config = { client: `ca-pub-${PUB}`, slots: {} };
+  const check = async (kind, c, pages, site = 'example.com/some/page') => {
+    const found = [];
+    const seen = [];
+    await checkSite(kind, c, site, (_level, id) => found.push(id), async (url) => {
+      seen.push(url);
+      if (!(url in pages)) return new Response('', { status: 404 });
+      return new Response(pages[url]);
+    });
+    return { found, seen };
+  };
+  const line = `google.com, pub-${PUB}, DIRECT, f08c47fec0942fa0`;
+  assert.deepEqual((await check('html', config, { 'https://example.com/ads.txt': line, 'https://example.com': config.client })).found, []);
+  assert.deepEqual((await check('react', config, { 'https://example.com/ads.txt': '<html>', 'https://example.com': '' })).found, ['live-ads-txt', 'live-code']);
+  const app = await check('expo', { android: { appId: IDS[1] } }, {});
+  assert.deepEqual(app, { found: ['live-ads-txt'], seen: ['https://example.com/app-ads.txt'] });
+  assert.deepEqual((await check('html', { client: '' }, {})).found, ['site-no-id']);
+  await assert.rejects(check('html', config, {}, 'nonsense'), /not a web address/);
+});
+
 test('react: vite and next', async (t) => {
   const vite = project(t, { 'package.json': { dependencies: { react: '19' }, devDependencies: { vite: '8' } }, 'index.html': '<head></head><body></body>', 'src/a.jsx': '<AdSlot/>', 'tsconfig.json': '{}' });
   await vite.init(...WEB);
@@ -179,6 +244,9 @@ test('estimate', async () => {
   await run('--dau', '1000', '--impressions', '5', '--ecpm-low', '1', '--ecpm-high', '3');
   assert.deepEqual(JSON.parse(text), { ok: true, monthlyImpressions: 150000, low: 150, high: 450 });
   assert.equal(await run('--dau', '1000'), 1);
+  await run('--goal', '100', '--impressions', '5', '--ecpm-low', '1', '--ecpm-high', '2');
+  assert.deepEqual(JSON.parse(text), { ok: true, goal: 100, dailyUsersBest: 334, dailyUsersWorst: 667 });
+  assert.equal(await run('--goal', '100', '--impressions', '0', '--ecpm-low', '1', '--ecpm-high', '2'), 1);
 });
 
 test('expo: missing packages are listed, never installed', async (t) => {
