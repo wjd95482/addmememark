@@ -4,7 +4,9 @@ import { parseArgs } from 'node:util';
 import { doctor } from './doctor.js';
 import { estimate, usersForGoal } from './estimate.js';
 import { init } from './init.js';
+import { launchCheck } from './launch.js';
 import { UserError, detect } from './project.js';
+import { isRemembered, remember } from './remember.js';
 import { checkSite } from './site.js';
 import { printStatus, readConfig, status } from './status.js';
 
@@ -14,6 +16,8 @@ Usage
   npx addmememark init       Set up ads. Without IDs you get test ads. Safe to run again.
   npx addmememark status     Show what is done and the one thing to do next.
   npx addmememark doctor     Check setup and ad policy. Exits with 1 on errors.
+  npx addmememark launch-check  Find common mistakes before you publish. Works without ads too.
+  npx addmememark remember   Leave a note in AGENTS.md and CLAUDE.md, so any AI knows this project uses addmememark.
   npx addmememark estimate   Estimate monthly revenue, or the users a goal takes, from your own numbers.
 
 Common options
@@ -34,6 +38,10 @@ status
 doctor
   --site <address>      Also check ads.txt on your published site (the only option that goes online)
 
+remember
+  --undo                Remove the note
+  --dry-run             Show changes without writing
+
 estimate
   --goal <per month>    Use instead of --dau: how many daily users that takes
   --dau <n> --impressions <per user per day> --ecpm-low <n> --ecpm-high <n> [--fill-rate 0..1]
@@ -50,6 +58,8 @@ const OPTIONS = {
   },
   doctor: { ...common, platform: str, site: str },
   status: { ...common, platform: str, lang: str },
+  'launch-check': { ...common, platform: str },
+  remember: { ...common, platform: str, undo: bool, 'dry-run': bool },
   estimate: { json: bool, dau: str, goal: str, impressions: str, 'ecpm-low': str, 'ecpm-high': str, 'fill-rate': str },
 };
 
@@ -102,6 +112,7 @@ export async function main(argv, print = console.log, printError = console.error
     const project = detect(path.resolve(o.dir ?? '.'), o.platform);
     if (command === 'init') {
       const r = init(project, o);
+      if (!isRemembered(project.root)) r.next.push('Optional, ask the user first: "npx addmememark remember" leaves a note in AGENTS.md and CLAUDE.md, so that "add ads" is enough next time, in any AI tool.');
       out(json ? JSON.stringify(r) : printInit(r));
       return 0;
     }
@@ -112,7 +123,13 @@ export async function main(argv, print = console.log, printError = console.error
       out(json ? JSON.stringify(r) : printStatus(r, lang));
       return 0;
     }
-    const r = doctor(project);
+    if (command === 'remember') {
+      if (!o.undo && !readConfig(project)) throw new UserError('addmememark is not set up here. Run: npx addmememark init');
+      const r = remember(project, { undo: o.undo, dryRun: o['dry-run'] });
+      out(json ? JSON.stringify(r) : r.changes.length ? `${r.dryRun ? 'Dry run, nothing written' : 'Done'}\n${section('Files', r.changes.map((c) => `${c.action} ${c.path}`))}` : 'Nothing to change.');
+      return 0;
+    }
+    const r = command === 'launch-check' ? launchCheck(project) : doctor(project);
     if (o.site !== undefined) {
       await checkSite(project.kind, readConfig(project), o.site, (level, id, message, fix) => r.issues.push({ level, id, message, fix }));
       r.ok = !r.issues.some((i) => i.level === 'error');
@@ -147,6 +164,6 @@ function printDoctor(r) {
     section('Errors', of('error')) +
     section('Before release', of('warn')) +
     section('Check by hand', of('manual')) +
-    '\nThis catches common mistakes. It does not guarantee policy approval.'
+    '\nThis catches common mistakes. It does not guarantee approval by Google or a store.'
   );
 }

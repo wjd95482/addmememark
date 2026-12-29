@@ -21,10 +21,22 @@ export function doctor(project) {
   const check = { expo: checkExpo, flutter: checkFlutter }[project.kind] ?? checkWeb;
   check(project, add, read, source);
 
-  for (const hit of source.clickBait) {
-    add('warn', 'click-encouragement', `${hit} may ask users to click ads.`, `Remove it if so. Accounts get suspended for this: ${ADSENSE_POLICY}`);
-  }
+  checkSource(source, add);
   return { ok: !issues.some((i) => i.level === 'error'), platform: project.kind, issues };
+}
+
+/** The first three places, so that one habit does not fill the report. */
+export const shorten = (hits) => (hits.length > 3 ? `${hits.slice(0, 3).join(', ')} and ${hits.length - 3} more` : hits.join(', '));
+
+/** Problems in the user's own code, with or without ads. */
+export function checkSource(source, add) {
+  const clickBait = shorten(source.find(CLICK_BAIT));
+  if (clickBait) {
+    add('warn', 'click-encouragement', `${clickBait} may ask users to click ads.`, `Remove it if so. Text that only explains the rule is fine. Accounts get suspended for this: ${ADSENSE_POLICY}`);
+  }
+  for (const hit of source.find({ test: hasSecret })) {
+    add('error', 'exposed-key', `${hit} contains what looks like a secret key. Anyone who has the app or site can take it, spend your money or get into your data.`, 'Delete the key in the provider console and create a new one. Keep it on a server that your app calls, never in the app or in git.');
+  }
 }
 
 function checkExpo(project, add, read, source) {
@@ -88,15 +100,24 @@ function checkWeb(project, add, read, source) {
 
 const CLICK_BAIT = /광고(를|좀)?\s*(꼭\s*)?(클릭|눌러)|click\s+(on\s+)?(the|our|this|an?)\s+ads?\b|support us by clicking/i;
 
-function scanSource(root, generatedDir) {
-  const texts = [];
-  const clickBait = [];
-  for (const file of listFiles(root, /\.(jsx?|tsx?|mjs|dart|html|vue|svelte|astro)$/, generatedDir)) {
-    const text = readText(path.join(root, file));
-    texts.push(text);
-    text.split('\n').forEach((line, i) => {
-      if (CLICK_BAIT.test(line)) clickBait.push(`${file}:${i + 1}`);
-    });
-  }
-  return { clickBait, has: (word) => texts.some((t) => t.includes(word)) };
+// OpenAI and Anthropic style keys. Google AIza keys are left out: Firebase puts them in apps on purpose.
+// The digit and capital letter keep names such as "sk-loading-spinner-container" from matching.
+const AI_KEY = /['"`]sk-(?=[\w-]*\d)(?=[\w-]*[A-Z])[\w-]{24,}['"`]/;
+// Stripe, Supabase, AWS, GitHub, Hugging Face, Slack and private key files.
+const OTHER_KEY = /\b(sk_live_[A-Za-z0-9]{16,}|rk_live_[A-Za-z0-9]{16,}|sb_secret_[\w-]{16,}|AKIA[A-Z0-9]{16}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_\w{30,}|hf_[A-Za-z0-9]{30,}|xox[bp]-[\w-]{20,})\b|-----BEGIN (RSA |EC )?PRIVATE KEY-----/;
+/** Older Supabase keys are tokens with the role written inside. The "anon" one is public on purpose. */
+const isServiceRole = (line) => {
+  const m = /eyJ[\w-]+\.(eyJ[\w-]+)\.[\w-]+/.exec(line);
+  return m !== null && Buffer.from(m[1], 'base64url').toString().includes('"service_role"');
+};
+export const hasOtherSecret = (line) => OTHER_KEY.test(line) || isServiceRole(line);
+const hasSecret = (line) => AI_KEY.test(line) || hasOtherSecret(line);
+
+/** find(pattern) lists matching lines as "file:line". */
+export function scanSource(root, generatedDir) {
+  const files = listFiles(root, /\.(jsx?|tsx?|mjs|dart|html|vue|svelte|astro)$/, generatedDir).map((file) => ({ file, text: readText(path.join(root, file)) }));
+  return {
+    find: (pattern) => files.flatMap(({ file, text }) => text.split('\n').flatMap((line, i) => (pattern.test(line) ? [`${file}:${i + 1}`] : []))),
+    has: (word) => files.some(({ text }) => text.includes(word)),
+  };
 }

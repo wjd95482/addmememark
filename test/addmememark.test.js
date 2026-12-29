@@ -295,3 +295,107 @@ test('flutter: doctor', async (t) => {
   p.write('android/app/proguard-rules.pro', '');
   assert.deepEqual(errors(await p.run('doctor')), ['missing-proguard', 'missing-app-id']);
 });
+
+test('doctor: finds secret AI keys without printing them', async (t) => {
+  const key = 'sk-' + 'proj-' + 'aB3'.repeat(12);
+  const p = project(t, expo({ 'App.js': `const a = 'sk-loading-spinner-container-large';\nconst k = '${key}';` }));
+  await p.init();
+  const r = await p.run('doctor');
+  const hits = r.issues.filter((i) => i.id === 'exposed-key');
+  assert.equal(hits.length, 1);
+  assert.match(hits[0].message, /^App\.js:2 /);
+  assert.ok(!JSON.stringify(r).includes(key));
+  assert.equal(r.code, 1);
+});
+
+test('remember: notes are added on request, updated in place and removable', async (t) => {
+  const mine = '# My rules\r\n\r\nUse tabs.\r\n';
+  const p = project(t, expo({ 'AGENTS.md': mine }));
+  assert.match((await p.run('remember')).error, /not set up/);
+  const first = await p.init();
+  assert.ok(first.next.some((s) => s.includes('remember')));
+  assert.equal(p.read('AGENTS.md'), mine, 'init never touches it');
+
+  assert.equal((await p.run('remember', '--dry-run')).changes.length, 2);
+  assert.equal(p.has('CLAUDE.md'), false);
+  assert.deepEqual((await p.run('remember')).changes, [{ path: 'AGENTS.md', action: 'update' }, { path: 'CLAUDE.md', action: 'create' }]);
+  assert.ok(p.read('AGENTS.md').startsWith(mine));
+  assert.doesNotMatch(p.read('AGENTS.md'), /[^\r]\n/);
+  assert.match(p.read('CLAUDE.md'), /npx addmememark init/);
+  assert.equal(p.has('GEMINI.md'), false);
+  assert.deepEqual((await p.run('remember')).changes, []);
+  assert.ok(!(await p.init()).next.some((s) => s.includes('remember')));
+
+  p.write('AGENTS.md', p.read('AGENTS.md') + 'Below.\r\n');
+  await p.run('remember', '--undo');
+  assert.equal(p.read('AGENTS.md'), mine + 'Below.\r\n');
+  assert.equal(p.has('CLAUDE.md'), false);
+});
+
+test('remember: skips a CLAUDE.md that imports AGENTS.md and refuses a broken note', async (t) => {
+  const p = project(t, expo({ 'CLAUDE.md': '@AGENTS.md\n', 'GEMINI.md': 'g' }));
+  await p.init();
+  assert.deepEqual((await p.run('remember')).changes.map((c) => c.path), ['AGENTS.md', 'GEMINI.md']);
+  p.write('AGENTS.md', '<!-- addmememark:start -->\nmine');
+  assert.match((await p.run('remember', '--undo')).error, /by hand/);
+  assert.equal(p.read('AGENTS.md'), '<!-- addmememark:start -->\nmine');
+});
+
+const KEY = 'sk-' + 'proj-' + 'aB3'.repeat(12);
+
+test('launch-check: expo without ads', async (t) => {
+  const p = project(t, expo({
+    'App.js': "fetch('http://localhost:3000');\nauth.signUp({});\n<Text>이 기능은 준비 중입니다</Text>",
+    'App.test.js': "fetch('http://localhost:3000')",
+    'app.json': { expo: { android: { package: 'com.anonymous.app', permissions: ['android.permission.CAMERA', 'INTERNET'] } } },
+    '.env': `EXPO_PUBLIC_AI=${KEY}\nSERVER_AI=${KEY}\n`, '.git/HEAD': 'x', '.gitignore': '.env*.local\n',
+  }));
+  const r = await p.run('launch-check');
+  assert.equal(r.code, 1);
+  assert.deepEqual(errors(r), ['exposed-key', 'sample-app-name-id']);
+  assert.deepEqual(r.issues.filter((i) => i.level === 'warn').map((i) => i.id), ['local-address', 'unfinished-text', 'no-privacy-policy', 'no-account-deletion', 'env-not-ignored', 'no-icon', 'no-version']);
+  const text = JSON.stringify(r);
+  assert.ok(!text.includes(KEY) && !text.includes('App.test.js') && !text.includes('INTERNET'));
+  assert.match(text, /CAMERA/);
+});
+
+test('launch-check: a finished expo app with ads has no errors or warnings of its own', async (t) => {
+  const p = project(t, expo({
+    'App.js': "<AdsProvider><AdBanner/></AdsProvider>; showPrivacyOptions(); link('https://x.com/privacy'); auth.signUp({}); deleteAccount()",
+    'app.json': { expo: { version: '1.0.0', icon: './i.png', android: { package: 'com.kim.app' } } },
+  }));
+  await p.init(...IDS);
+  const [r, d] = [await p.run('launch-check'), await p.run('doctor')];
+  assert.equal(r.code, 0);
+  assert.deepEqual(r.issues.filter((i) => i.level !== 'manual'), d.issues.filter((i) => i.level !== 'manual'));
+});
+
+test('launch-check: flutter sample name, debug signing and bundled .env', async (t) => {
+  const p = project(t, {
+    'pubspec.yaml': 'dependencies:\n  flutter:\n    sdk: flutter\nflutter:\n  assets:\n    - .env\n', '.env': `AI=${KEY}`, 'lib/main.dart': '// privacy',
+    'android/app/build.gradle.kts': 'defaultConfig {\n  applicationId = "com.example.app"\n}\nrelease {\n  signingConfig = signingConfigs.getByName("debug")\n}',
+  });
+  assert.deepEqual(errors(await p.run('launch-check')), ['exposed-key', 'sample-app-name-id', 'debug-signing']);
+  p.write('android/app/build.gradle.kts', 'applicationId = "com.kim.app"\n// signingConfig = signingConfigs.getByName("debug")\nsigningConfig = signingConfigs.getByName("release")');
+  assert.deepEqual(errors(await p.run('launch-check')), ['exposed-key']);
+});
+
+test('launch-check: web page basics', async (t) => {
+  const p = project(t, { 'index.html': '<html><head><title>Vite + React</title></head><body>privacy</body></html>' });
+  assert.deepEqual(ids(await p.run('launch-check')), ['default-title', 'no-description', 'no-viewport']);
+  p.write('index.html', '<head><title>Vitamin diary</title><meta name="description" content="x"><meta name="viewport" content="x"></head>privacy');
+  assert.deepEqual(ids(await p.run('launch-check')), []);
+});
+
+test('launch-check: open database rules and keys of other services', async (t) => {
+  const jwt = (role) => `eyJhbGciOiJIUzI1NiJ9.${Buffer.from(JSON.stringify({ iss: 'supabase', role })).toString('base64url')}.sig`;
+  const p = project(t, expo({ 'App.js': `// privacy\nconst a = '${jwt('anon')}';\nconst b = '${jwt('service_role')}';\nconst c = '${'sk_' + 'live_' + 'a1'.repeat(12)}';`, 'firestore.rules': '// allow write;\nallow read: if true;\nallow write: if request.auth != null;' }));
+  const at = (r, id) => r.issues.filter((i) => i.id === id).map((i) => i.message.split(' ')[0]);
+  const r = await p.run('launch-check');
+  assert.deepEqual(at(r, 'exposed-key'), ['App.js:3', 'App.js:4']);
+  assert.deepEqual(at(r, 'open-database'), []);
+  for (const rule of ['allow read, write: if true;', 'allow write;', 'allow read, write: if request.time < timestamp.date(2027, 1, 1);']) {
+    p.write('firestore.rules', rule);
+    assert.deepEqual(at(await p.run('launch-check'), 'open-database'), ['firestore.rules'], rule);
+  }
+});

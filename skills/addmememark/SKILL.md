@@ -1,6 +1,6 @@
 ---
 name: addmememark
-description: Add ads to an app or website and earn ad revenue. Use when the user asks to add, place or fix ads, banners, interstitial or rewarded ads, AdMob or AdSense, or wants to monetize their Expo (React Native) or Flutter app or React, Next.js, Vite or HTML site. Also covers ads.txt, app-ads.txt, ad consent and ad policy checks. Korean requests include "광고 붙여줘", "광고 넣어줘", "광고 달아줘", "애드몹", "애드센스", "앱으로 수익 내고 싶어". Not for writing ad copy or running ad campaigns.
+description: Add ads to an app or website and earn ad revenue. Use when the user asks to add, place or fix ads, banners, interstitial or rewarded ads, AdMob or AdSense, or wants to monetize their Expo (React Native) or Flutter app or React, Next.js, Vite or HTML site. Also covers ads.txt, app-ads.txt, ad consent and ad policy checks, and a check for common mistakes before an app or site is published. Korean requests include "광고 붙여줘", "광고 넣어줘", "광고 달아줘", "애드몹", "애드센스", "앱으로 수익 내고 싶어", "출시 전에 점검해줘". Not for writing ad copy or running ad campaigns.
 ---
 
 # addmememark: instructions for AI coding agents
@@ -15,6 +15,8 @@ Do not use it for bare React Native or desktop apps (Electron, Tauri).
 3. Run `node "${CLAUDE_PLUGIN_ROOT}/cli/addmememark.js" doctor --json` and fix every `error`. Explain `warn` items to the user.
 4. Tell the user about every item in `manual`. Only they can do those in the AdMob or AdSense console.
 5. Whenever the user asks "what now?", run `node "${CLAUDE_PLUGIN_ROOT}/cli/addmememark.js" status --json` (`--lang ko` for Korean) and give them only the steps in `next`.
+6. Once the ads work, ask the user once: "Shall I leave a note in this project, so that any AI tool knows how its ads are set up?" Only if they say yes, run `node "${CLAUDE_PLUGIN_ROOT}/cli/addmememark.js" remember`. `--undo` removes the note.
+7. Before the user publishes an app or site, or asks whether it is ready, run `node "${CLAUDE_PLUGIN_ROOT}/cli/addmememark.js" launch-check --json`. It works without ads too. Fix every `error`, and check each `warn` in the code before you change anything: some are fine on purpose.
 
 When the user has IDs, run `init` again with flags. It is safe to repeat and keeps edited files. If `next` lists packages to install, install them.
 

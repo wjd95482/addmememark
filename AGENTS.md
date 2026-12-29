@@ -10,6 +10,8 @@ Do not use it for bare React Native or desktop apps (Electron, Tauri).
 3. Run `npx addmememark doctor --json` and fix every `error`. Explain `warn` items to the user.
 4. Tell the user about every item in `manual`. Only they can do those in the AdMob or AdSense console.
 5. Whenever the user asks "what now?", run `npx addmememark status --json` (`--lang ko` for Korean) and give them only the steps in `next`.
+6. Once the ads work, ask the user once: "Shall I leave a note in this project, so that any AI tool knows how its ads are set up?" Only if they say yes, run `npx addmememark remember`. `--undo` removes the note.
+7. Before the user publishes an app or site, or asks whether it is ready, run `npx addmememark launch-check --json`. It works without ads too. Fix every `error`, and check each `warn` in the code before you change anything: some are fine on purpose.
 
 When the user has IDs, run `init` again with flags. It is safe to repeat and keeps edited files. If `next` lists packages to install, install them.
 

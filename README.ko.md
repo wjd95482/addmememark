@@ -37,7 +37,9 @@ npx addmememark init --client ca-pub-X --slot 1234567890
 - `npx addmememark status`: 어디까지 됐는지와 지금 할 일 하나를 알려 줌
 - `npx addmememark doctor --site https://내사이트`: 공개한 사이트의 `ads.txt`까지 점검 (이때만 내 사이트에 접속)
 - `npx addmememark estimate --goal 100 --impressions 5 --ecpm-low 1 --ecpm-high 3`: 월 목표 금액에 필요한 하루 사용자 수 계산
-- `npx addmememark doctor`: 잘못된 ID, 앱 충돌 원인, 흔한 정책 위반 점검
+- `npx addmememark launch-check`: 광고가 없어도 되는 출시 전 점검. 노출된 비밀 키, 누구나 쓸 수 있는 데이터베이스, 내 컴퓨터에서만 되는 주소, 예시 패키지 이름, 디버그 서명, 빠진 개인정보처리방침 등을 찾음
+- `npx addmememark remember`: `AGENTS.md`와 `CLAUDE.md`에 메모를 남겨, 다음부터는 어떤 AI에게든 "광고 붙여줘"라고만 해도 알아듣기 쉽게 함. 직접 실행할 때만 적고 `--undo`로 지움
+- `npx addmememark doctor`: 잘못된 ID, 앱 충돌 원인, 흔한 정책 위반, 코드에 남은 비밀 키 점검
 - `npx addmememark estimate`: 직접 입력한 수치로 월 예상 수익 범위 계산
 
 코드는 내 프로젝트 안에 생성되며 자유롭게 고칠 수 있습니다. 광고 수익은 전액 본인의 구글 계정으로 들어갑니다. addmememark은 수수료를 받지 않고 어떤 데이터도 전송하지 않습니다.

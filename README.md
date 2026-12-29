@@ -37,7 +37,9 @@ npx addmememark init --client ca-pub-X --slot 1234567890
 - `npx addmememark status`: what is done, and the one thing to do next
 - `npx addmememark doctor --site https://your-site`: also checks `ads.txt` on your published site
 - `npx addmememark estimate --goal 100 --impressions 5 --ecpm-low 1 --ecpm-high 3`: daily users a monthly goal takes
-- `npx addmememark doctor`: finds wrong IDs, crashes waiting to happen and common policy problems
+- `npx addmememark launch-check`: finds common mistakes before you publish, with or without ads: exposed secret keys, databases anyone can write to, addresses that only work on your computer, sample package names, debug signing, missing privacy policy
+- `npx addmememark remember`: leaves a note in `AGENTS.md` and `CLAUDE.md`, so "add ads" is enough next time in any AI tool. Only when you run it; `--undo` removes it
+- `npx addmememark doctor`: finds wrong IDs, crashes waiting to happen, common policy problems and secret keys left in the code
 
 It only writes files inside your project: the generated folder, the app ID in `app.json`, `AndroidManifest.xml` or `Info.plist`, `index.html`, and `ads.txt`. It installs nothing by itself and makes no network requests, except to your own site when you use `--site`.
 

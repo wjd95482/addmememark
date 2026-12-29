@@ -5,6 +5,8 @@
 - Install and set up: `npx addmememark init`
 - Next step for the user: `npx addmememark status`
 - Check: `npx addmememark doctor`, plus the published site with `--site https://example.com`
+- Before publishing, with or without ads: `npx addmememark launch-check`
+- Leave a note for AI tools in the project, only if the user agrees: `npx addmememark remember`
 - Estimate revenue: `npx addmememark estimate --dau 1000 --impressions 5 --ecpm-low 1 --ecpm-high 3`
 - Supported: Expo with React Native 0.86+, Flutter 3.38.1+, React, Next.js, Vite, static HTML
 - Not supported: bare React Native, Electron, Tauri
